@@ -1,0 +1,357 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>React Interactive Playground — Advanced</title>
+
+  <style>
+    :root{
+      --bg:#0b1220; --card:#0f172a; --text:#e5e7eb; --muted:#94a3b8; --border:#1f2937; --primary:#60a5fa;
+      --chip:#0ea5e9; --chip-bg:#082f49; --ok:#22c55e; --warn:#f59e0b; --bad:#ef4444;
+      --light-bg:#f7f8fb; --light-card:#ffffff; --light-text:#0f172a; --light-muted:#475569; --light-border:#e2e8f0; --light-primary:#2563eb;
+    }
+    *{box-sizing:border-box}
+    html,body{height:100%}
+    body{
+      margin:0; font-family:Inter,system-ui,-apple-system,Segoe UI,Roboto,Helvetica,Arial;
+      background:var(--bg); color:var(--text);
+      -webkit-font-smoothing:antialiased; -moz-osx-font-smoothing:grayscale;
+    }
+    .light body, .light-root{ background:var(--light-bg); color:var(--light-text); }
+    .container{max-width:1100px;margin:0 auto;padding:24px}
+    header.navbar{display:flex;gap:16px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+    .brand{display:flex;align-items:center;gap:12px}
+    .logo{width:38px;height:38px;border-radius:12px;background:linear-gradient(135deg,var(--primary),#22d3ee);box-shadow:0 10px 30px rgba(37,99,235,.35)}
+    .muted{color:var(--muted)}
+    .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:16px}
+    .row{display:flex;gap:12px;flex-wrap:wrap;align-items:center}
+    .card{
+      background:var(--card); border:1px solid var(--border); border-radius:18px; padding:16px;
+      box-shadow:0 10px 30px rgba(0,0,0,.20)
+    }
+    .light .card, .light-root .card{ background:var(--light-card); border-color:var(--light-border); box-shadow:0 8px 24px rgba(2,6,23,.06) }
+    .card h3{margin:0 0 6px}
+    .sep{height:1px;background:var(--border);margin:12px 0}
+    .chip{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:600;padding:4px 8px;border-radius:999px;background:var(--chip-bg);color:#7dd3fc;border:1px solid #164e63}
+    .light .chip, .light-root .chip{ background:#e0f2fe; color:#075985; border-color:#bae6fd }
+    button{
+      padding:9px 13px;border-radius:12px;border:1px solid var(--border);background:transparent;color:inherit;cursor:pointer;
+      transition:transform .06s ease, box-shadow .2s ease
+    }
+    button:hover{transform:translateY(-1px); box-shadow:0 8px 18px rgba(2,6,23,.25)}
+    input, .field{
+      padding:10px 12px;border-radius:12px;border:1px solid var(--border);width:100%;background:transparent;color:inherit
+    }
+    ul{margin:0;padding-left:18px}
+    .kpi{font-size:28px;margin:0}
+    .tag{font-size:12px;padding:2px 8px;border-radius:999px;border:1px dashed var(--border)}
+    .ok{color:var(--ok)} .warn{color:var(--warn)} .bad{color:var(--bad)}
+    footer{margin-top:24px;color:var(--muted);font-size:14px}
+    .tabs{display:flex;gap:8px;flex-wrap:wrap}
+    .tab{padding:8px 12px;border-radius:12px;border:1px solid var(--border);cursor:pointer}
+    .tab.active{background:linear-gradient(135deg,var(--primary),#22d3ee);color:#002244;border-color:transparent}
+  </style>
+
+  <!-- React + ReactDOM + Babel (CDN) -->
+  <script src="https://unpkg.com/react@18/umd/react.development.js" crossorigin></script>
+  <script src="https://unpkg.com/react-dom@18/umd/react-dom.development.js" crossorigin></script>
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+</head>
+<body>
+  <div id="root"></div>
+
+  <!-- Main App (compiled by Babel in-browser) -->
+  <script type="text/babel" data-presets="env,react">
+    const { useState, useEffect, createContext, useContext, useMemo } = React;
+
+    /* ============ Theme (Context API + localStorage) ============ */
+    const ThemeContext = createContext();
+    const THEME_KEY = "rip-theme";
+    function ThemeProvider({ children }){
+      const [theme, setTheme] = useState(()=>{
+        try{ return localStorage.getItem(THEME_KEY) || "dark"; }catch{ return "dark"; }
+      });
+      const toggleTheme = () => setTheme(t => t === "dark" ? "light" : "dark");
+
+      useEffect(()=>{
+        try{ localStorage.setItem(THEME_KEY, theme); }catch{}
+        // flip a class on <html> to switch global tokens
+        const html = document.documentElement;
+        if(theme === "light"){ html.classList.add("light"); } else { html.classList.remove("light"); }
+      },[theme]);
+
+      const value = useMemo(()=>({ theme, toggleTheme }),[theme]);
+      return <ThemeContext.Provider value={value}><div className={theme==="light"?"light-root":""}>{children}</div></ThemeContext.Provider>;
+    }
+    const useTheme = ()=> useContext(ThemeContext);
+
+    /* ============ Reusable UI ============ */
+    const Card = ({ title, right, children }) => (
+      <div className="card">
+        <div className="row" style={{justifyContent:"space-between"}}>
+          <h3>{title}</h3>
+          {right}
+        </div>
+        <div className="sep"></div>
+        {children}
+      </div>
+    );
+
+    /* ============ Components (Day-7 activities) ============ */
+    // 1) Counter (state + events)
+    function Counter(){
+      const [count, setCount] = useState(0);
+      return (
+        <Card title="Counter" right={<span className="chip">useState + onClick</span>}>
+          <p className="kpi">Count: {count}</p>
+          <div className="row">
+            <button onClick={()=>setCount(c=>c+1)}>➕ Increment</button>
+            <button onClick={()=>setCount(c=>c-1)}>➖ Decrement</button>
+            <button onClick={()=>setCount(0)}>🔁 Reset</button>
+          </div>
+        </Card>
+      );
+    }
+
+    // 2) Event handler (alert)
+    const EventAlert = () => (
+      <Card title="Event Handler" right={<span className="chip">onClick</span>}>
+        <button onClick={()=>alert("Button Clicked! ✅")}>Click Me 🚀</button>
+      </Card>
+    );
+
+    // 3) Live textbox (controlled)
+    function TextboxUpdater(){
+      const [text, setText] = useState("");
+      return (
+        <Card title="Live Text Updater" right={<span className="chip">Controlled input</span>}>
+          <input className="field" placeholder="Type something…" value={text} onChange={e=>setText(e.target.value)} />
+          <p style={{marginTop:8}}>You typed: <strong>{text || "—"}</strong></p>
+        </Card>
+      );
+    }
+
+    // 4) Feedback Collector (Good / Average / Bad) + totals/percent
+    function FeedbackCollector(){
+      const [good, setGood] = useState(0);
+      const [avg, setAvg] = useState(0);
+      const [bad, setBad] = useState(0);
+
+      const total = good + avg + bad;
+      const pct = (n)=> total ? Math.round((n/total)*100) : 0;
+
+      return (
+        <Card title="Feedback Collector" right={<span className="chip">State + Derived values</span>}>
+          <div className="row">
+            <button onClick={()=>setGood(g=>g+1)}>👍 Good</button>
+            <button onClick={()=>setAvg(a=>a+1)}>😐 Average</button>
+            <button onClick={()=>setBad(b=>b+1)}>👎 Bad</button>
+            <button onClick={()=>{setGood(0);setAvg(0);setBad(0);}}>🧹 Clear</button>
+          </div>
+          <div className="sep"></div>
+          <div className="row" style={{justifyContent:"space-between"}}>
+            <div>Good: <strong className="ok">{good}</strong> ({pct(good)}%)</div>
+            <div>Average: <strong className="warn">{avg}</strong> ({pct(avg)}%)</div>
+            <div>Bad: <strong className="bad">{bad}</strong> ({pct(bad)}%)</div>
+            <div className="tag">Total: <strong>{total}</strong></div>
+          </div>
+        </Card>
+      );
+    }
+
+    // 5) Clock (useEffect)
+    function Clock(){
+      const [time, setTime] = useState(new Date());
+      useEffect(()=>{ const id = setInterval(()=>setTime(new Date()), 1000); return ()=>clearInterval(id); },[]);
+      return (
+        <Card title="Clock" right={<span className="chip">useEffect + interval</span>}>
+          <p className="kpi" style={{letterSpacing:"1px"}}>{time.toLocaleTimeString()}</p>
+        </Card>
+      );
+    }
+
+    // 6) Props vs State
+    function ChildWithCount({ title }){
+      const [count, setCount] = useState(0);
+      return (
+        <Card title="Props vs State">
+          <p><strong>Title from Parent:</strong> {title}</p>
+          <div className="row">
+            <span className="tag">Child Count: {count}</span>
+            <button onClick={()=>setCount(c=>c+1)}>Increase</button>
+          </div>
+        </Card>
+      );
+    }
+
+    // 7) Conditional Rendering + toggle login
+    function ConditionalRender(){
+      const [isLoggedIn, setIsLoggedIn] = useState(true);
+      return (
+        <Card title="Conditional Rendering" right={<span className="chip">ternary</span>}>
+          {isLoggedIn ? <h4>Welcome User 🎉</h4> : <h4>Please Login</h4>}
+          <div className="row"><button onClick={()=>setIsLoggedIn(v=>!v)}>{isLoggedIn?"Log out":"Log in"}</button></div>
+        </Card>
+      );
+    }
+
+    // 8) Lists & Keys + Add Task (advanced)
+    const TASKS_KEY = "rip-tasks";
+    function TaskList(){
+      const [tasks, setTasks] = useState(()=>{
+        try{ return JSON.parse(localStorage.getItem(TASKS_KEY)) || ["Learn React","Practice Coding","Build Projects"]; }catch{ return ["Learn React","Practice Coding","Build Projects"]; }
+      });
+      const [newTask, setNewTask] = useState("");
+
+      useEffect(()=>{ try{ localStorage.setItem(TASKS_KEY, JSON.stringify(tasks)); }catch{} },[tasks]);
+
+      const addTask = ()=>{
+        const t = newTask.trim();
+        if(!t) return;
+        setTasks(prev=>[...prev, t]);
+        setNewTask("");
+      };
+      const removeTask = (i)=> setTasks(prev=> prev.filter((_,idx)=> idx!==i));
+
+      return (
+        <Card title="Tasks (List & Keys)" right={<span className="chip">.map() + keys</span>}>
+          <div className="row" style={{width:"100%"}}>
+            <input className="field" placeholder="Add a task…" value={newTask} onChange={e=>setNewTask(e.target.value)} />
+            <button onClick={addTask}>Add</button>
+          </div>
+          <div className="sep"></div>
+          <ul>
+            {tasks.map((t, i)=>(
+              <li key={i} className="row" style={{justifyContent:"space-between"}}>
+                <span>{t}</span>
+                <button onClick={()=>removeTask(i)}>Remove</button>
+              </li>
+            ))}
+          </ul>
+        </Card>
+      );
+    }
+
+    // 9) Forms & Controlled Components + basic validation
+    function FormComponent(){
+      const [name, setName] = useState("");
+      const [email, setEmail] = useState("");
+      const [submitted, setSubmitted] = useState(false);
+
+      const validEmail = email.match(/^[^@\s]+@[^@\s]+\.[^@\s]+$/);
+      const isValid = name.trim().length >= 2 && validEmail;
+
+      return (
+        <Card title="Form (Controlled)">
+          <div style={{display:"grid",gap:10}}>
+            <input className="field" placeholder="Name" value={name} onChange={e=>setName(e.target.value)} />
+            <input className="field" placeholder="Email" value={email} onChange={e=>setEmail(e.target.value)} />
+            <button onClick={()=>setSubmitted(true)}>Submit</button>
+          </div>
+          <div className="sep"></div>
+          <p>Live preview → Name: <strong>{name || "—"}</strong> | Email: <strong>{email || "—"}</strong></p>
+          {submitted && (
+            isValid
+              ? <p className="ok">✅ Form looks good!</p>
+              : <p className="bad">❌ Please enter a valid name (≥2 chars) and email.</p>
+          )}
+        </Card>
+      );
+    }
+
+    // 10) Theme Switcher (Context)
+    function ThemeSwitcher(){
+      const { theme, toggleTheme } = useTheme();
+      return (
+        <Card title="Theme Switcher" right={<span className="chip">Context API</span>}>
+          <p>Current theme: <strong>{theme.toUpperCase()}</strong></p>
+          <button onClick={toggleTheme}>Toggle Theme</button>
+        </Card>
+      );
+    }
+
+    /* ============ Simple Tabs (instead of Router) ============ */
+    function Tabs({ tabs, active, onChange }){
+      return (
+        <div className="tabs">
+          {tabs.map(t=>(
+            <div key={t} className={`tab ${active===t ? "active": ""}`} onClick={()=>onChange(t)}>{t}</div>
+          ))}
+        </div>
+      );
+    }
+
+    /* ============ Pages ============ */
+    function Home(){
+      return (
+        <div className="grid">
+          <Counter />
+          <EventAlert />
+          <TextboxUpdater />
+          <FeedbackCollector />
+          <Clock />
+          <ChildWithCount title="Hello from Parent Prop!" />
+          <ConditionalRender />
+          <TaskList />
+          <FormComponent />
+          <ThemeSwitcher />
+        </div>
+      );
+    }
+
+    function About(){
+      return (
+        <div className="card">
+          <h3>About</h3>
+          <p>
+            This playground demonstrates React <strong>state</strong>, <strong>events</strong>, hooks
+            (<code>useState</code>, <code>useEffect</code>, <code>useContext</code>), conditional rendering,
+            lists & keys, and controlled forms — all in a single HTML without npm.
+          </p>
+          <ul>
+            <li>No build tools required — uses React UMD + Babel Standalone.</li>
+            <li>Theme & tasks persist using <code>localStorage</code>.</li>
+            <li>Clean, modern UI with light/dark theme.</li>
+          </ul>
+        </div>
+      );
+    }
+
+    /* ============ App Shell ============ */
+    function App(){
+      const { theme } = useTheme();
+      const [tab, setTab] = useState("Home");
+
+      return (
+        <div className="container">
+          <header className="navbar">
+            <div className="brand">
+              <div className="logo"></div>
+              <div>
+                <h2 style={{margin:"0 0 4px"}}>React Interactive Playground</h2>
+                <div className="muted">Day 7 • State, Events & Advanced Concepts</div>
+              </div>
+            </div>
+            <Tabs tabs={["Home","About"]} active={tab} onChange={setTab} />
+          </header>
+
+          {tab === "Home" ? <Home/> : <About/>}
+
+          <footer>
+            <div className="sep"></div>
+            <p>Theme: <strong>{theme}</strong> • React 18 (UMD) • No Router / No npm • Works with file:// and Live Server</p>
+          </footer>
+        </div>
+      );
+    }
+
+    /* ============ Mount ============ */
+    ReactDOM.createRoot(document.getElementById("root")).render(
+      <ThemeProvider>
+        <App />
+      </ThemeProvider>
+    );
+  </script>
+</body>
+</html>
